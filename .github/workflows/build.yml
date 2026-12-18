@@ -1,0 +1,38 @@
+name: APK derle
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: local.properties
+        env:
+          PROXY: ${{ secrets.EVREN_PROXY_URL }}
+          TOKEN: ${{ secrets.EVREN_APP_TOKEN }}
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          [ -n "$PROXY" ] && echo "EVREN_PROXY_URL=$PROXY" >> local.properties
+          [ -n "$TOKEN" ] && echo "EVREN_APP_TOKEN=$TOKEN" >> local.properties
+          true
+
+      - name: Derle
+        run: gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KonumluHatirlatici-debug
+          path: app/build/outputs/apk/debug/*.apk
