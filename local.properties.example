@@ -1,0 +1,6 @@
+# Bu dosyayı local.properties olarak kopyalayın (Android Studio sdk.dir satırını kendisi ekler).
+# Proxy sunucunun adresi. Emülatörde bilgisayarınız 10.0.2.2'dir.
+# Gerçek telefonda bilgisayarın yerel ağ IP'sini yazın (ör. http://192.168.1.35:8080/).
+EVREN_PROXY_URL=http://10.0.2.2:8080/
+# Proxy'deki APP_TOKEN ile aynı olmalı. EVREN API anahtarı DEĞİLDİR.
+EVREN_APP_TOKEN=degistir-beni
