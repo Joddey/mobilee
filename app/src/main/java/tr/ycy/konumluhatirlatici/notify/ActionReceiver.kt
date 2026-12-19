@@ -27,7 +27,7 @@ class ActionReceiver : BroadcastReceiver() {
                     ACTION_DONE -> markDone(context, reminderId)
                     ACTION_SNOOZE -> snooze(context, reminderId, targetId, SNOOZE_MS)
                     ACTION_FIRE_SNOOZED -> refire(context, reminderId, targetId, intent.getBooleanExtra(EXTRA_DEFERRED, false))
-                    ACTION_STOP_TRACKING -> tr.ycy.konumluhatirlatici.tracking.TrackingService.stop(context)
+                    ACTION_STOP_TRACKING -> tr.ycy.konumluhatirlatici.tracking.TrackingService.stopAll(context)
                     ACTION_CHECKLIST_OK -> NotificationHelper.cancel(context, NotificationHelper.CHECKLIST_NOTIFICATION_ID)
                 }
             } finally {

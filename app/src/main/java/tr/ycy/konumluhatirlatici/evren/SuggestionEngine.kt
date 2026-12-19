@@ -7,7 +7,9 @@ import tr.ycy.konumluhatirlatici.data.Days
  * Akıllı öneriler: tetiklenme geçmişi cihazda özetlenir (görev + yer adı + gün + sayı).
  * EVREN'e koordinat ya da ham geçmiş değil, yalnızca bu özet gider.
  */
-class SuggestionEngine(private val db: AppDatabase) {
+class SuggestionEngine(private val context: android.content.Context) {
+
+    private val db = AppDatabase.get(context)
 
     suspend fun buildHistory(): List<HistoryItem> {
         val logs = db.logs().recent(300).filter { it.reminderId != null }
@@ -28,6 +30,6 @@ class SuggestionEngine(private val db: AppDatabase) {
         val existing = db.reminders().activeWithTargets()
             .filter { it.reminder.recurring }
             .map { "${it.reminder.task} (${it.reminder.day ?: "her gün"})" }
-        EvrenClient.api.suggest(SuggestRequest(history, existing))
+        EvrenClient.suggest(context, SuggestRequest(history, existing))
     }
 }

@@ -19,12 +19,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Slider
@@ -66,6 +69,9 @@ import tr.ycy.konumluhatirlatici.R
 import tr.ycy.konumluhatirlatici.data.Settings
 import tr.ycy.konumluhatirlatici.location.LocationHelper
 import tr.ycy.konumluhatirlatici.location.MockLocationController
+import tr.ycy.konumluhatirlatici.data.ReminderRepository
+import tr.ycy.konumluhatirlatici.sensing.Sensing
+import tr.ycy.konumluhatirlatici.tracking.Poi
 import tr.ycy.konumluhatirlatici.tracking.PoiStore
 import tr.ycy.konumluhatirlatici.tracking.TrackingService
 import java.io.File
@@ -117,6 +123,9 @@ fun MapScreen(nav: NavController) {
     var onlyWithReminder by remember { mutableStateOf(settings.alarmOnlyWithReminder) }
     var centered by remember { mutableStateOf(false) }
 
+    var pressed by remember { mutableStateOf<GeoPoint?>(null) }
+    val estimate by Sensing.cellEstimate.collectAsState()
+
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     fun refreshAt(lat: Double, lng: Double) = scope.launch { PoiStore.refresh(ctx, lat, lng) }
@@ -149,12 +158,7 @@ fun MapScreen(nav: NavController) {
             override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean = false
             override fun longPressHelper(p: GeoPoint?): Boolean {
                 if (p == null) return false
-                if (MockLocationController.active.value) {
-                    MockLocationController.walkTo(p.latitude, p.longitude, 10)
-                    Toast.makeText(ctx, "Oraya yürünüyor…", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(ctx, "Demo modu kapalı. Uzun basarak gitmek için Demo ekranından aç.", Toast.LENGTH_SHORT).show()
-                }
+                pressed = p
                 return true
             }
         })
@@ -186,6 +190,47 @@ fun MapScreen(nav: NavController) {
         val meIndex = mapView.overlays.indexOf(meMarker)
         if (meIndex >= 0) mapView.overlays.addAll(meIndex, poiOverlays) else mapView.overlays.addAll(poiOverlays)
         mapView.invalidate()
+    }
+
+    // ---- Baz istasyonundan konum tahmini (OpenCellID anahtarı girildiyse): mor çember
+    val estimateOverlay = remember { Polygon(mapView).apply { setInfoWindow(null) } }
+    LaunchedEffect(estimate) {
+        val e = estimate
+        mapView.overlays.remove(estimateOverlay)
+        if (e != null) {
+            estimateOverlay.setPoints(Polygon.pointsAsCircle(GeoPoint(e.lat, e.lng), e.rangeM.toDouble()))
+            estimateOverlay.fillPaint.color = 0x226A1B9A
+            estimateOverlay.outlinePaint.color = 0xCC6A1B9A.toInt()
+            estimateOverlay.outlinePaint.strokeWidth = 3f
+            mapView.overlays.add(1.coerceAtMost(mapView.overlays.size), estimateOverlay)
+        }
+        mapView.invalidate()
+    }
+
+    // ---- Uzun basılan nokta: yer olarak kaydet ya da (demo) oraya yürü
+    pressed?.let { gp ->
+        AddPlaceDialog(
+            demo = mockPos != null,
+            defaultType = types.firstOrNull() ?: "market",
+            onDismiss = { pressed = null },
+            onWalk = {
+                MockLocationController.walkTo(gp.latitude, gp.longitude, 10)
+                Toast.makeText(ctx, "Oraya yürünüyor…", Toast.LENGTH_SHORT).show()
+                pressed = null
+            },
+            onSave = { name, type ->
+                scope.launch {
+                    ReminderRepository(ctx).addPlace(name, type, gp.latitude, gp.longitude, 80f, home = type == "ev")
+                    PoiStore.addLocal(Poi(name, type, gp.latitude, gp.longitude, saved = true))
+                    if (type !in types) {
+                        types = types + type
+                        settings.trackTypes = types
+                    }
+                    Toast.makeText(ctx, "$name kaydedildi", Toast.LENGTH_SHORT).show()
+                }
+                pressed = null
+            },
+        )
     }
 
     Scaffold(topBar = { BackBar("Harita", nav) }) { pad ->
@@ -255,11 +300,41 @@ fun MapScreen(nav: NavController) {
                     }
                     status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     lastAlarm?.let { Text("Son alarm: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                    if (mockPos != null) Text("Demo modu: haritada bir yere uzun basarsan oraya yürürsün.",
+                    Text(if (mockPos != null) "Haritaya uzun bas: yer ekle ya da (demo) oraya yürü."
+                        else "Haritaya uzun basarak listede olmayan bir marketi kendin ekleyebilirsin.",
                         style = MaterialTheme.typography.labelSmall)
+                    estimate?.let { Text("Mor çember: baz istasyonundan konum tahmini (±${it.rangeM} m)", style = MaterialTheme.typography.labelSmall) }
                     if (here == null) OutlinedButton(onClick = { nav.navigate("permissions") }) { Text("Konum yok – izinleri kontrol et") }
                 }
             }
         }
     }
+}
+
+
+@Composable
+private fun AddPlaceDialog(
+    demo: Boolean,
+    defaultType: String,
+    onDismiss: () -> Unit,
+    onWalk: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf(defaultType) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Bu nokta") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Yer adı (ör. Kampüs Migros)") }, singleLine = true)
+                Picker("Tür", PLACE_TYPES, type) { type = it }
+                if (demo) OutlinedButton(onClick = onWalk) { Text("Demo: oraya yürü") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name.ifBlank { type.replaceFirstChar { it.uppercase() } }, type) }) { Text("Yer olarak kaydet") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
 }

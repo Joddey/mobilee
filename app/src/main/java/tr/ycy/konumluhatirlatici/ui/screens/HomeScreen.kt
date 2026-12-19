@@ -3,6 +3,7 @@ package tr.ycy.konumluhatirlatici.ui.screens
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,12 +18,17 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -36,6 +42,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +69,7 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     val sugStatus by vm.suggestionStatus.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
+    var menu by remember { mutableStateOf(false) }
     val trackingOn by tr.ycy.konumluhatirlatici.tracking.PoiStore.running.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -69,8 +79,20 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
                 actions = {
                     IconButton(onClick = { nav.navigate("map") }) { Icon(Icons.Default.Map, "Harita") }
                     IconButton(onClick = { nav.navigate("places") }) { Icon(Icons.Default.Place, "Yerlerim") }
-                    IconButton(onClick = { nav.navigate("sensors") }) { Icon(Icons.Default.Sensors, "Sensör testi") }
-                    IconButton(onClick = { nav.navigate("demo") }) { Icon(Icons.Default.Science, "Demo modu") }
+                    IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Default.Settings, "Ayarlar") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Diğer") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Yöntem karşılaştırma") }, leadingIcon = { Icon(Icons.Default.Timeline, null) },
+                                onClick = { menu = false; nav.navigate("compare") })
+                            DropdownMenuItem(text = { Text("Demo modu") }, leadingIcon = { Icon(Icons.Default.Science, null) },
+                                onClick = { menu = false; nav.navigate("demo") })
+                            DropdownMenuItem(text = { Text("Sensör testi") }, leadingIcon = { Icon(Icons.Default.Sensors, null) },
+                                onClick = { menu = false; nav.navigate("sensors") })
+                            DropdownMenuItem(text = { Text("İzinler") }, leadingIcon = { Icon(Icons.Default.Warning, null) },
+                                onClick = { menu = false; nav.navigate("permissions") })
+                        }
+                    }
                 },
             )
         },

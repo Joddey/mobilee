@@ -21,6 +21,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -28,6 +29,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +50,8 @@ import tr.ycy.konumluhatirlatici.data.Settings
 import tr.ycy.konumluhatirlatici.location.GeofenceManager
 import tr.ycy.konumluhatirlatici.location.LocationHelper
 import tr.ycy.konumluhatirlatici.location.MockLocationController
+import tr.ycy.konumluhatirlatici.sensing.SignalLearner
+import tr.ycy.konumluhatirlatici.sensing.SignalStore
 import tr.ycy.konumluhatirlatici.ui.MainViewModel
 
 @Composable
@@ -61,6 +66,10 @@ fun PlacesScreen(nav: NavController, vm: MainViewModel = viewModel()) {
     var radius by remember { mutableFloatStateOf(120f) }
     var isHome by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    val signals by SignalStore.all.collectAsState()
+    var learning by remember { mutableStateOf<Long?>(null) }
+    var learnMsg by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { SignalStore.load(ctx) }
 
     var homeExit by remember { mutableStateOf(settings.homeExitEnabled) }
     var checklist by remember { mutableStateOf(settings.checklist.joinToString(", ")) }
@@ -71,16 +80,44 @@ fun PlacesScreen(nav: NavController, vm: MainViewModel = viewModel()) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (places.isEmpty()) Text("Henüz kayıtlı yer yok. Önce evini kaydetmen önerilir.", style = MaterialTheme.typography.bodyMedium)
+            Text("Wi-Fi ve baz istasyonu ile algılama için o yerdeyken \"Sinyalleri öğren\"e bas (~20 sn).",
+                style = MaterialTheme.typography.bodySmall)
             places.forEach { p ->
+                val sig = signals[p.id]
                 Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (p.isHome) Icons.Default.Home else Icons.Default.Place, null, tint = MaterialTheme.colorScheme.primary)
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(p.name, fontWeight = FontWeight.SemiBold)
-                            Text("${p.type} • ${p.radiusM.toInt()} m${if (p.isHome) " • EV" else ""}", style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (p.isHome) Icons.Default.Home else Icons.Default.Place, null, tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(p.name, fontWeight = FontWeight.SemiBold)
+                                Text("${p.type} • ${p.radiusM.toInt()} m${if (p.isHome) " • EV" else ""}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (!p.isHome) TextButton(onClick = { vm.setHome(p) }) { Text("Ev yap") }
+                            IconButton(onClick = {
+                                SignalStore.remove(ctx, p.id)
+                                vm.deletePlace(p)
+                            }) { Icon(Icons.Default.Delete, "Sil") }
                         }
-                        if (!p.isHome) TextButton(onClick = { vm.setHome(p) }) { Text("Ev yap") }
-                        IconButton(onClick = { vm.deletePlace(p) }) { Icon(Icons.Default.Delete, "Sil") }
+                        Text(sig?.summary() ?: "Sinyaller öğrenilmedi", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                enabled = learning == null,
+                                onClick = {
+                                    if (!ctx.has(Manifest.permission.ACCESS_FINE_LOCATION)) { status = "Konum izni gerekli."; return@OutlinedButton }
+                                    learning = p.id
+                                    scope.launch {
+                                        val r = SignalLearner.learn(ctx, p) { msg -> learnMsg = msg }
+                                        learnMsg = "✓ ${p.name}: ${r.summary()}"
+                                        learning = null
+                                    }
+                                },
+                            ) { Text(if (learning == p.id) "Dinleniyor…" else "Sinyalleri öğren") }
+                            if (sig != null) TextButton(onClick = { SignalStore.remove(ctx, p.id) }) { Text("Unut") }
+                        }
+                        if (learning == p.id || (learnMsg?.contains(p.name) == true)) learnMsg?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }

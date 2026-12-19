@@ -48,6 +48,58 @@ class Settings(context: Context) {
         get() = sp.getBoolean("onlyWithReminder", false)
         set(v) = sp.edit { putBoolean("onlyWithReminder", v) }
 
+    // ---------------------------------------------------------------- dil modeli
+    /** "proxy" = EVREN ara sunucusu, "direct" = OpenAI uyumlu API'ye doğrudan */
+    var llmMode: String
+        get() = sp.getString("llmMode", "proxy") ?: "proxy"
+        set(v) = sp.edit { putString("llmMode", v) }
+
+    var proxyUrl: String
+        get() = sp.getString("proxyUrl", null) ?: tr.ycy.konumluhatirlatici.BuildConfig.EVREN_PROXY_URL
+        set(v) = sp.edit { putString("proxyUrl", v.trim()) }
+
+    var appToken: String
+        get() = sp.getString("appToken", null) ?: tr.ycy.konumluhatirlatici.BuildConfig.EVREN_APP_TOKEN
+        set(v) = sp.edit { putString("appToken", v.trim()) }
+
+    var llmBaseUrl: String
+        get() = sp.getString("llmBaseUrl", "") ?: ""
+        set(v) = sp.edit { putString("llmBaseUrl", v.trim()) }
+
+    /** Kullanıcının girdiği anahtar: APK'da değil, yalnızca bu cihazın uygulama verisinde. */
+    var llmApiKey: String
+        get() = sp.getString("llmApiKey", "") ?: ""
+        set(v) = sp.edit { putString("llmApiKey", v.trim()) }
+
+    var llmModel: String
+        get() = sp.getString("llmModel", "") ?: ""
+        set(v) = sp.edit { putString("llmModel", v.trim()) }
+
+    // ---------------------------------------------------------------- algılama yöntemleri
+    var monitorGps: Boolean
+        get() = sp.getBoolean("monGps", false)
+        set(v) = sp.edit { putBoolean("monGps", v) }
+
+    var monitorWifi: Boolean
+        get() = sp.getBoolean("monWifi", false)
+        set(v) = sp.edit { putBoolean("monWifi", v) }
+
+    var monitorCell: Boolean
+        get() = sp.getBoolean("monCell", false)
+        set(v) = sp.edit { putBoolean("monCell", v) }
+
+    /** Evden çıkış alarmını hangi yöntem çaldırır: gps, wifi, baz, ilk (ilk algılayan) */
+    var homeExitMethod: String
+        get() = sp.getString("homeExitMethod", "ilk") ?: "ilk"
+        set(v) = sp.edit { putString("homeExitMethod", v) }
+
+    /** İsteğe bağlı: baz istasyonundan koordinat tahmini için OpenCellID anahtarı. */
+    var openCellIdKey: String
+        get() = sp.getString("ocidKey", "") ?: ""
+        set(v) = sp.edit { putString("ocidKey", v.trim()) }
+
+    fun anyMonitorOn() = trackingEnabled || monitorGps || monitorWifi || monitorCell
+
     /** Akıllı önerilerde reddedilenler tekrar gösterilmesin. */
     var dismissedSuggestions: Set<String>
         get() = sp.getStringSet("dismissed", emptySet()) ?: emptySet()

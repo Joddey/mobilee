@@ -48,6 +48,9 @@ Gereksinimler: Android 10+ (minSdk 29), Google Play Hizmetleri olan cihaz/emüla
 | Elle oluşturma (yapay zekâ yokken) | `CreateScreen.kt#ManualForm` |
 | Demo modu (sahte konum) | `location/MockLocationController.kt`, `ui/screens/DemoScreen.kt` |
 | Harita + market alarmı (sürekli takip) | `tracking/PoiTracking.kt`, `ui/screens/MapScreen.kt` |
+| Dil modeli ayarları (EVREN proxy / doğrudan OpenAI uyumlu API) | `evren/EvrenClient.kt`, `ui/screens/SettingsScreen.kt` |
+| Wi-Fi ve baz istasyonu ile yer algılama | `sensing/Signals.kt`, `sensing/Detection.kt`, `tracking/PoiTracking.kt` |
+| Yöntem karşılaştırma (GPS / Wi-Fi / baz) | `ui/screens/CompareScreen.kt` |
 | Sensör test ekranı | `ui/screens/SensorTestScreen.kt` |
 | Yeniden başlatmada geofence'leri geri kurma | `location/BootReceiver.kt` |
 
@@ -92,16 +95,32 @@ Hazırlık: Telefonda Geliştirici seçenekleri → **Sahte konum uygulaması se
 
 ---
 
-## 4. Gizlilik ve güvenlik notları
+## 4. Yer algılama yöntemleri ve karşılaştırma
+
+| Yöntem | Nasıl çalışır | Artı | Eksi |
+|---|---|---|---|
+| GPS | Kayıtlı yere uzaklık (giriş: yarıçap içi, çıkış: yarıçap + 40 m) ve sistem geofence'i | En doğru | En çok pil, kapalı alanda zayıf |
+| Wi-Fi | Yerin Wi-Fi ağına bağlanma/kopma + pasif tarama sonuçlarındaki tanıdık erişim noktaları | Ev/işten çıkışı saniyeler içinde yakalar | Yalnızca öğrenilmiş yerler; Wi-Fi kapalıysa karar yok |
+| Baz istasyonu | Telefonun zaten dinlediği hücrelerin yerin "parmak izi" ile eşleşme oranı (pasif, GPS'siz) | Çok az pil, Wi-Fi gerekmez | Hücre kapsaması yüzlerce metre: geç ve kaba algılar |
+
+Kullanım: Yerlerim → o yerdeyken **Sinyalleri öğren** (~20 sn) → Ayarlar'da yöntemleri aç → evden çık/gel → **Karşılaştırma** ekranında her yöntemin algılama sayısı, kaç kez ilk algıladığı ve ilk algılayana göre gecikmesi görülür. Evden çıkış alarmını hangi yöntemin çaldıracağı Ayarlar'dan seçilir ("ilk algılayan" varsayılan).
+
+İsteğe bağlı: OpenCellID anahtarı girilirse bağlı baz istasyonunun koordinatı alınır, haritada mor çember olarak gösterilir ve GPS'e göre hata metre cinsinden hesaplanır.
+
+Wi-Fi ile öğrenilen yerdeyken görülen baz istasyonları otomatik olarak o yerin parmak izine eklenir (kendi kendine öğrenme).
+
+## 5. Gizlilik ve güvenlik notları
 
 - EVREN'e yalnızca hatırlatma cümlesi, bugünün günü ve kayıtlı yer **adları** gider. Koordinat gitmez.
 - Akıllı öneriler için cihazda özet çıkarılır (görev, yer adı, gün, sayı); ham geçmiş gönderilmez.
 - Yakındaki yer araması OpenStreetMap Overpass API'ye yapılır; konum ~100 m'ye yuvarlanarak gönderilir. Rapordaki "koordinatlar yalnızca cihazda saklanır" cümlesine bu istisnayı ekleyin. Kayıtlı yerlerle eşleşme varsa bu istek hiç yapılmaz.
 - Mikrofon yalnızca RMS → dB hesabı için okunur; örnekler bellekte döngü içinde enerjiye çevrilip atılır. Android 11+ arka planda mikrofonu susturur; bu durumda gürültü "bilinmiyor" sayılır, karar diğer sensörlerle verilir.
+- Dil modeli Ayarlar'dan değiştirilebilir: EVREN proxy (anahtar sunucuda) ya da doğrudan OpenAI uyumlu API (anahtar kullanıcı tarafından girilir, yalnızca cihazda saklanır, APK'da yoktur).
+- Wi-Fi/baz parmak izleri ve algılama günlüğü yalnızca cihazda (uygulama verisi) saklanır.
 - API anahtarı APK'da yok. Proxy yalnızca `/parse` ve `/suggest` uçlarını açar (istem sunucuda), `X-App-Token` ister ve IP başına dakikada 30 istekle sınırlar.
 - Yapay zekâ çıktısı iki kez doğrulanır: proxy'de Pydantic şeması, uygulamada `ReminderValidator`.
 
-## 5. Bilinen sınırlar
+## 6. Bilinen sınırlar
 
 - Araç tespiti basit bir sezgisel yöntemdir (ivme σ ve titreşim). Raporda "eşik tabanlı" diye belirtin.
 - Gürültü dB değeri telefonun mikrofonuna göre kaba kalibre edilmiştir (dBFS + 90).

@@ -19,6 +19,8 @@ import tr.ycy.konumluhatirlatici.ui.screens.CreateScreen
 import tr.ycy.konumluhatirlatici.ui.screens.DemoScreen
 import tr.ycy.konumluhatirlatici.ui.screens.HomeScreen
 import tr.ycy.konumluhatirlatici.ui.screens.MapScreen
+import tr.ycy.konumluhatirlatici.ui.screens.SettingsScreen
+import tr.ycy.konumluhatirlatici.ui.screens.CompareScreen
 import tr.ycy.konumluhatirlatici.ui.screens.OnboardingScreen
 import tr.ycy.konumluhatirlatici.ui.screens.PlacesScreen
 import tr.ycy.konumluhatirlatici.ui.screens.SensorTestScreen
@@ -59,6 +61,8 @@ class MainActivity : ComponentActivity() {
                     ) { CreateScreen(nav, it.arguments?.getString("prefill")) }
                     composable("places") { PlacesScreen(nav) }
                     composable("map") { MapScreen(nav) }
+                    composable("settings") { SettingsScreen(nav) }
+                    composable("compare") { CompareScreen(nav) }
                     composable(
                         "compass/{targetId}",
                         arguments = listOf(navArgument("targetId") { type = NavType.LongType }),

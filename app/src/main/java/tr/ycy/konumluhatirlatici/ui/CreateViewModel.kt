@@ -51,7 +51,7 @@ class CreateViewModel(app: Application) : AndroidViewModel(app) {
         state.update { CreateState(text = text, loading = true) }
         viewModelScope.launch {
             try {
-                val resp = EvrenClient.api.parse(ParseRequest(text, Days.todayName(), repo.savedPlaceNames()))
+                val resp = EvrenClient.parse(getApplication<Application>(), ParseRequest(text, Days.todayName(), repo.savedPlaceNames()))
                 state.update { it.copy(rawJson = resp.raw, mockAi = resp.mock) }
                 applyParsed(resp.result, byAi = true)
             } catch (e: Exception) {

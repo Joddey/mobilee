@@ -37,15 +37,13 @@ class AlertProcessor(private val context: Context) {
 
         for (id in ids) {
             if (id == GeofenceManager.HOME_ID) {
-                if (transition != ReminderAlertService.TRANSITION_EXIT || !settings.homeExitEnabled) continue
-                val mode = readingOnce()?.decide()?.let { if (it == AlertMode.ARACTA_ERTELE) AlertMode.NORMAL else it }
-                    ?: AlertMode.NORMAL
-                NotificationHelper.showChecklist(context, settings.checklist, mode)
-                db.logs().insert(TriggerLog(
-                    reminderId = null, task = "Evden çıkış listesi", placeName = "Ev", placeType = "ev",
-                    weekday = Days.todayIndex(cal), hour = cal.get(Calendar.HOUR_OF_DAY), kind = "cikis",
-                ))
-                AlertEvents.emit(AlertEvent.HomeExit(mode))
+                if (transition != ReminderAlertService.TRANSITION_EXIT) continue
+                // Evden çıkış kararı merkezi yerde verilir: seçili yönteme göre alarm çalar ya da sadece kaydedilir
+                val home = db.places().home() ?: continue
+                tr.ycy.konumluhatirlatici.sensing.DetectionHub.onEvent(
+                    context, tr.ycy.konumluhatirlatici.sensing.Method.GPS_GEOFENCE, home,
+                    tr.ycy.konumluhatirlatici.sensing.EXIT, "geofence ($source)", fireReminders = false,
+                )
                 continue
             }
             if (!id.startsWith("t:")) continue

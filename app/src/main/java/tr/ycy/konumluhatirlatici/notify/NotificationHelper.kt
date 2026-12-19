@@ -120,7 +120,7 @@ object NotificationHelper {
         NotificationManagerCompat.from(context).notify(nid, n)
     }
 
-    fun showChecklist(context: Context, items: List<String>, mode: AlertMode) {
+    fun showChecklist(context: Context, items: List<String>, mode: AlertMode, via: String? = null) {
         if (!canNotify(context)) return
         val open = PendingIntent.getActivity(
             context, CHECKLIST_NOTIFICATION_ID,
@@ -135,6 +135,7 @@ object NotificationHelper {
         val n = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("🚪 Evden çıkıyorsun")
+            .setSubText(via?.let { "Algılayan: $it" })
             .setContentText(text)
             .setStyle(NotificationCompat.InboxStyle().also { s -> items.forEach { s.addLine("☐ $it") } })
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -145,7 +146,7 @@ object NotificationHelper {
         NotificationManagerCompat.from(context).notify(CHECKLIST_NOTIFICATION_ID, n)
     }
 
-    fun trackingNotification(context: Context): Notification {
+    fun trackingNotification(context: Context, modules: String = ""): Notification {
         val open = PendingIntent.getActivity(
             context, 9_003,
             Intent(context, MainActivity::class.java)
@@ -156,8 +157,8 @@ object NotificationHelper {
         val stop = ActionReceiver.pending(context, ActionReceiver.ACTION_STOP_TRACKING, -1, -1)
         return NotificationCompat.Builder(context, CH_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Market alarmı açık")
-            .setContentText("Önünden geçtiğin yerler izleniyor")
+            .setContentTitle("Konum izleme açık")
+            .setContentText(modules.ifBlank { "Önünden geçtiğin yerler izleniyor" })
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(0, "Durdur", stop)

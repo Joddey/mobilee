@@ -29,7 +29,20 @@ android {
         buildConfigField("String", "EVREN_APP_TOKEN", "\"${prop("EVREN_APP_TOKEN", "degistir-beni")}\"")
     }
 
+    // Sabit imza: GitHub her derlemede yeni anahtar üretmesin, güncelleme kurulabilsin
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

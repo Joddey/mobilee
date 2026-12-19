@@ -16,6 +16,8 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 GeofenceManager(context).reRegisterAll()
+                // Açılışta izleme modülleri açıksa servisi yeniden başlat (açılış olayı arka plan kısıtından muaf)
+                tr.ycy.konumluhatirlatici.tracking.TrackingService.sync(context)
             } finally {
                 pending.finish()
             }

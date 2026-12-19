@@ -34,13 +34,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadSuggestions() = viewModelScope.launch {
         suggestionStatus.value = "EVREN alışkanlıklarını inceliyor…"
-        SuggestionEngine(AppDatabase.get(getApplication())).fetch()
+        SuggestionEngine(getApplication<Application>()).fetch()
             .onSuccess { r ->
                 val dismissed = settings.dismissedSuggestions
                 suggestions.value = r.suggestions.filter { key(it) !in dismissed }
                 suggestionStatus.value = if (suggestions.value.isEmpty()) "Henüz tekrarlayan bir alışkanlık yok." else null
             }
-            .onFailure { suggestionStatus.value = "Öneriler alınamadı (EVREN'e ulaşılamadı)." }
+            .onFailure { suggestionStatus.value = "Öneriler alınamadı: " + tr.ycy.konumluhatirlatici.evren.EvrenClient.friendlyError(it) }
     }
 
     fun dismiss(s: Suggestion) {
