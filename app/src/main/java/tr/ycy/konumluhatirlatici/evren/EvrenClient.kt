@@ -216,7 +216,10 @@ object EvrenClient {
         val body = JsonObject().apply {
             addProperty("model", s.llmModel)
             addProperty("temperature", 0)
-            addProperty("max_tokens", 500)
+            // EVREN'deki DeepSeek/Qwen/GLM modelleri önce "düşünür"; düşünme ve cevap aynı max_tokens bütçesini
+            // paylaşır. Kısa bir JSON için düşünmeyi kapatıp bütçeyi bol tutuyoruz.
+            addProperty("max_tokens", 2048)
+            if (isEvren(s.llmBaseUrl)) addProperty("thinking", false)
             add("messages", JsonArray().apply { messages.forEach { add(it) } })
         }
         val url = s.llmBaseUrl.trimEnd('/') + "/chat/completions"
@@ -232,6 +235,25 @@ object EvrenClient {
                     .getAsJsonArray("choices")[0].asJsonObject
                     .getAsJsonObject("message")["content"].asString
             }.getOrElse { throw LlmHttpException(502, "Beklenmeyen yanıt biçimi") }
+        }
+    }
+
+    fun isEvren(url: String) = url.contains("evren", ignoreCase = true)
+
+    /** Ayarlar'daki "Modelleri getir": /models ucundan sohbet modellerini listeler. */
+    suspend fun listModels(context: Context): List<String> = withContext(Dispatchers.IO) {
+        val s = Settings(context)
+        if (s.llmBaseUrl.isBlank()) throw LlmHttpException(0, "Önce API adresini gir")
+        val req = Request.Builder().url(s.llmBaseUrl.trimEnd('/') + "/models")
+            .header("Authorization", "Bearer ${s.llmApiKey}").get().build()
+        http(null).newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) throw LlmHttpException(resp.code, "HTTP ${resp.code}: ${text.take(200)}")
+            JsonParser.parseString(text).asJsonObject.getAsJsonArray("data").mapNotNull { el ->
+                val o = el.asJsonObject
+                val task = if (o.has("task") && !o["task"].isJsonNull) o["task"].asString else "chat"
+                if (task == "chat") o["id"].asString else null
+            }
         }
     }
 
@@ -267,10 +289,15 @@ object EvrenClient {
     fun friendlyError(e: Throwable): String = when (e) {
         is LlmHttpException -> when (e.code) {
             0 -> e.message ?: "Ayarlar eksik"
-            401, 403 -> "API anahtarı geçersiz ya da yetkisiz (HTTP ${e.code}). Ayarlar'ı kontrol et."
+            401 -> "API anahtarı geçersiz (HTTP 401). Ayarlar'ı kontrol et."
+            403 -> if (e.message?.contains("terms") == true)
+                "EVREN kullanım şartları onaylanmamış. EVREN panelinde LLM Çıkarım → Test Alanı'ndan tek tıkla onayla."
+            else "Yetkisiz (HTTP 403): anahtarın bu modele izni yok ya da şartlar onaylanmamış. ${e.message?.take(120)}"
+            402 -> "EVREN kredin yetersiz (HTTP 402)."
             404 -> "API adresi ya da model adı yanlış (HTTP 404)."
             422 -> "Model cümleyi anlayamadı. Biraz daha açık yaz ya da elle oluştur."
             429 -> "Kota/istek sınırı aşıldı (HTTP 429). Biraz sonra dene."
+            503 -> "Model şu an yoğun (HTTP 503). Biraz sonra dene ya da model adına auto yaz."
             else -> "Dil modeli hatası: ${e.message}"
         }
         is IOException -> "Dil modeline ulaşılamadı (internet, proxy adresi veya API adresi). Hatırlatmayı elle oluşturabilirsin."

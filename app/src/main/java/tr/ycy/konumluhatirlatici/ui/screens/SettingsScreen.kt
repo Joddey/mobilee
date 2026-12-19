@@ -56,7 +56,7 @@ import tr.ycy.konumluhatirlatici.tracking.TrackingService
 
 /** Hazır API adresleri (hepsi OpenAI uyumlu /chat/completions). Model adı kullanıcıya kalır. */
 private val PRESETS = listOf(
-    "EVREN" to "",
+    "EVREN" to "https://evren-llmapi.ssyz.org.tr/v1",
     "Groq" to "https://api.groq.com/openai/v1",
     "OpenRouter" to "https://openrouter.ai/api/v1",
     "Gemini" to "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -80,6 +80,7 @@ fun SettingsScreen(nav: NavController) {
     var showKey by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
+    var models by remember { mutableStateOf<List<String>>(emptyList()) }
 
     fun saveLlm() {
         s.llmMode = mode; s.proxyUrl = proxyUrl; s.appToken = token
@@ -122,7 +123,10 @@ fun SettingsScreen(nav: NavController) {
                     style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PRESETS.forEach { (name, url) ->
-                        SuggestionChip(onClick = { if (url.isNotEmpty()) baseUrl = url }, label = { Text(name) })
+                        SuggestionChip(onClick = {
+                            baseUrl = url
+                            if (name == "EVREN" && model.isBlank()) model = "deepseek-v4.1-flash"
+                        }, label = { Text(name) })
                     }
                 }
                 OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("API adresi (…/v1)") },
@@ -139,7 +143,18 @@ fun SettingsScreen(nav: NavController) {
                     },
                 )
                 OutlinedTextField(model, { model = it }, label = { Text("Model adı") },
-                    placeholder = { Text("ör. llama-3.3-70b-versatile") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    placeholder = { Text("ör. deepseek-v4.1-flash") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = {
+                    saveLlm()
+                    scope.launch {
+                        runCatching { EvrenClient.listModels(ctx) }
+                            .onSuccess { models = it; testResult = if (it.isEmpty()) "Sohbet modeli bulunamadı." else null }
+                            .onFailure { testResult = "✗ " + EvrenClient.friendlyError(it) }
+                    }
+                }) { Text("Modelleri getir") }
+                if (models.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    models.forEach { m -> FilterChip(model == m, { model = m }, { Text(m) }) }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { saveLlm(); testResult = "Kaydedildi." }) { Text("Kaydet") }

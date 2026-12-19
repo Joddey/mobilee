@@ -186,7 +186,10 @@ def extract_json(text: str) -> dict:
 
 
 async def call_evren(messages: list[dict]) -> str:
-    payload = {"model": EVREN_MODEL, "messages": messages, "temperature": 0, "max_tokens": 400}
+    # Düşünen modellerde düşünme + cevap aynı max_tokens bütçesini paylaşır: kısa JSON için düşünmeyi kapat
+    payload = {"model": EVREN_MODEL, "messages": messages, "temperature": 0, "max_tokens": 2048}
+    if "evren" in EVREN_BASE_URL:
+        payload["thinking"] = False
     headers = {"Authorization": f"Bearer {EVREN_API_KEY}"}
     async with httpx.AsyncClient(timeout=30) as client:
         r = await client.post(f"{EVREN_BASE_URL}/chat/completions", json=payload, headers=headers)
