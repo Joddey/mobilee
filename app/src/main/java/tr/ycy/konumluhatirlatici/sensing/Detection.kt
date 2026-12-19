@@ -166,7 +166,16 @@ object DetectionHub {
  * Her yöntem × her yer için içeride/dışarıda durum makinesi.
  * Sinyaller dalgalandığı için çıkış kararı ardışık birkaç "dışarıda" oyu ister.
  */
-class PlaceTracker(private val context: Context) {
+class PlaceTracker private constructor(private val context: Context) {
+
+    companion object {
+        @Volatile private var instance: PlaceTracker? = null
+        /** Servis, simülasyon ve gerçek GPS aynı durum makinesini paylaşır. */
+        fun shared(context: Context): PlaceTracker = instance ?: synchronized(this) {
+            instance ?: PlaceTracker(context.applicationContext).also { instance = it }
+        }
+    }
+
     private val inside = mutableMapOf<String, Boolean>()
     private val counter = mutableMapOf<String, Int>()
 

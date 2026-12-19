@@ -86,6 +86,11 @@ object MockLocationController {
         _position.value = null
     }
 
+    /** Simülasyon bitince sanal konumu temizle (sahte konum modu açık değilse). */
+    fun clearIfNotMocking() {
+        if (!_active.value) _position.value = null
+    }
+
     /** Konumu anında bir noktaya taşır ("ışınlanma"). */
     fun jumpTo(lat: Double, lng: Double) {
         _position.value = makeLocation(lat, lng)

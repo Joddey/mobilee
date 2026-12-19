@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timeline
@@ -85,6 +86,8 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Yöntem karşılaştırma") }, leadingIcon = { Icon(Icons.Default.Timeline, null) },
                                 onClick = { menu = false; nav.navigate("compare") })
+                            DropdownMenuItem(text = { Text("Simülasyon (sunum)") }, leadingIcon = { Icon(Icons.Default.SportsEsports, null) },
+                                onClick = { menu = false; nav.navigate("sim") })
                             DropdownMenuItem(text = { Text("Demo modu") }, leadingIcon = { Icon(Icons.Default.Science, null) },
                                 onClick = { menu = false; nav.navigate("demo") })
                             DropdownMenuItem(text = { Text("Sensör testi") }, leadingIcon = { Icon(Icons.Default.Sensors, null) },
@@ -133,6 +136,22 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
                             Text("Harita ve market alarmı", fontWeight = FontWeight.SemiBold)
                             Text(if (trackingOn) "Açık: bir marketin önünden geçince alarm çalacak"
                                 else "Yakındaki marketleri gör, önünden geçince alarm çalsın",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    Modifier.fillMaxWidth().clickable { nav.navigate("sim") },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.SportsEsports, null)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("Simülasyon (GPS'siz sunum)", fontWeight = FontWeight.SemiBold)
+                            Text("Haritadaki kişiyi yön tuşlarıyla yürüt, hatırlatmalar gerçekteki gibi çalışsın",
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }

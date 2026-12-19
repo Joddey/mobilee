@@ -116,6 +116,10 @@ fun DemoScreen(nav: NavController, vm: MainViewModel = viewModel()) {
                 }
             }
 
+            OutlinedButton(onClick = { nav.navigate("sim") }, modifier = Modifier.fillMaxWidth()) {
+                Text("Geliştirici seçeneği olmadan: Simülasyon ekranını aç")
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Sanal konum", fontWeight = FontWeight.SemiBold)

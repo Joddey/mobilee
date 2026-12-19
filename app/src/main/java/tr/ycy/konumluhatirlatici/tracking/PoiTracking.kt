@@ -119,9 +119,6 @@ class TrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var fused: FusedLocationProviderClient
     private lateinit var tracker: PlaceTracker
-    @Volatile private var refreshing = false
-    private var lastFetch: Location? = null
-    private val alerted = mutableMapOf<String, Long>()
 
     private var gpsOn = false
     private var gpsHighAccuracy = false
@@ -141,7 +138,7 @@ class TrackingService : Service() {
     override fun onCreate() {
         super.onCreate()
         fused = LocationServices.getFusedLocationProviderClient(this)
-        tracker = PlaceTracker(this)
+        tracker = PlaceTracker.shared(this)
         SignalStore.load(this)
         tr.ycy.konumluhatirlatici.sensing.DetectionLog.load(this)
     }
@@ -219,69 +216,9 @@ class TrackingService : Service() {
     // ===================================================================== GPS
 
     private fun onLocation(loc: Location) {
-        PoiStore.location.value = loc
-        val s = Settings(this)
-        Sensing.gpsLine.value = "%.5f, %.5f ±%d m".format(java.util.Locale.US, loc.latitude, loc.longitude, loc.accuracy.toInt())
-        if (loc.accuracy > 150f) return
-
-        if (s.monitorGps && loc.accuracy <= 80f) scope.launch {
-            val places = AppDatabase.get(this@TrackingService).places().all()
-            places.forEach { p ->
-                val d = LocationHelper.distanceM(loc.latitude, loc.longitude, p.lat, p.lng)
-                val vote = when {
-                    d <= p.radiusM -> true
-                    d > p.radiusM + 40 -> false
-                    else -> null
-                }
-                tracker.vote(Method.GPS, p, vote, "${d.toInt()} m (±${loc.accuracy.toInt()})")
-            }
-        }
-
-        if (!s.trackingEnabled) return
-
-        // Yeni bölgeye gelindiyse yakındaki yerleri tazele (sunucuları yormamak için 1,2 km'de bir)
-        val lf = lastFetch
-        if (!refreshing && (lf == null || lf.distanceTo(loc) > 1200f || PoiStore.pois.value.isEmpty())) {
-            refreshing = true
-            lastFetch = loc
-            scope.launch {
-                runCatching { PoiStore.refresh(this@TrackingService, loc.latitude, loc.longitude) }
-                refreshing = false
-            }
-        }
-
-        val radius = s.alarmRadiusM
-        val cooldown = if (s.demoMode) 30_000L else 30 * 60_000L
-        val now = System.currentTimeMillis()
-        val nearest = PoiStore.pois.value
-            .map { it to LocationHelper.distanceM(loc.latitude, loc.longitude, it.lat, it.lng) }
-            .filter { it.second <= radius && now - (alerted[it.first.key] ?: 0L) > cooldown }
-            .minByOrNull { it.second } ?: return
-        alerted[nearest.first.key] = now
-        scope.launch { poiAlarm(nearest.first, nearest.second) }
-    }
-
-    private suspend fun poiAlarm(p: Poi, distance: Float) {
-        val settings = Settings(this)
-        val db = AppDatabase.get(this)
-        val now = System.currentTimeMillis()
-        val reminders = db.reminders().activeWithTargets().map { it.reminder }.filter {
-            it.placeType == p.type && it.trigger == Reminder.TRIGGER_ENTER &&
-                Days.matchesToday(it.day) && now - it.lastFiredAt > 60_000L
-        }
-        if (reminders.isEmpty() && settings.alarmOnlyWithReminder) return
-
-        NotificationHelper.showPoiAlarm(this, p, reminders, distance)
-        reminders.forEach { db.reminders().markFired(it.id, now) }
-
-        val cal = Calendar.getInstance()
-        val task = reminders.joinToString { it.task }.ifEmpty { "${p.type} yakınında" }
-        db.logs().insert(TriggerLog(
-            reminderId = reminders.firstOrNull()?.id, task = task, placeName = p.name, placeType = p.type,
-            weekday = Days.todayIndex(cal), hour = cal.get(Calendar.HOUR_OF_DAY), kind = "yakinlik",
-        ))
-        PoiStore.lastAlarm.value = "${p.name} • ${distance.toInt()} m • $task"
-        AlertEvents.emit(AlertEvent.Fired(task, p.name, AlertMode.YUKSEK, null, "harita-takip"))
+        // Simülasyon açıkken gerçek GPS yok sayılır: konum yalnızca simülasyon ekranından gelir
+        if (SimState.active.value) return
+        scope.launch { runCatching { LocationPipeline.onLocation(this@TrackingService, loc, simulated = false) } }
     }
 
     // ===================================================================== WI-FI

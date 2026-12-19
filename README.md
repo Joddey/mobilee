@@ -51,6 +51,7 @@ Gereksinimler: Android 10+ (minSdk 29), Google Play Hizmetleri olan cihaz/emüla
 | Dil modeli ayarları (EVREN proxy / doğrudan OpenAI uyumlu API) | `evren/EvrenClient.kt`, `ui/screens/SettingsScreen.kt` |
 | Wi-Fi ve baz istasyonu ile yer algılama | `sensing/Signals.kt`, `sensing/Detection.kt`, `tracking/PoiTracking.kt` |
 | Yöntem karşılaştırma (GPS / Wi-Fi / baz) | `ui/screens/CompareScreen.kt` |
+| Simülasyon (yön tuşlarıyla yürüyen kişi) | `ui/screens/SimScreen.kt`, `tracking/LocationPipeline.kt` |
 | Sensör test ekranı | `ui/screens/SensorTestScreen.kt` |
 | Yeniden başlatmada geofence'leri geri kurma | `location/BootReceiver.kt` |
 
@@ -79,6 +80,11 @@ Servis neden var: Android 9+ arka plandaki uygulamaya sensör olayı göndermez.
 ---
 
 ## 3. Sunum (demo) adımları
+
+### En kolay yol: Simülasyon ekranı (geliştirici seçeneği gerekmez)
+Ana ekran → **Simülasyon (GPS'siz sunum)**. Haritadaki mavi kişi yön tuşlarıyla yürütülür (basılı tutunca sürekli yürür; emülatörde klavyenin ok tuşları / WASD de çalışır), haritaya dokununca oraya ışınlanır. Mavi çemberler hatırlatma hedefleri, yeşiller kayıtlı yerler, turuncular marketlerdir. Kişi bir çembere girince gerçek GPS'teki aynı kod çalışır: sensör kontrolü → ortama uygun bildirim → 45 sn sallayarak erteleme. Evin yeşil çemberinden çıkınca kontrol listesi gelir. Simülasyon açıkken gerçek GPS yok sayılır; "Simülasyonu bitir" ile normale döner.
+
+### Geliştirici seçeneğiyle (sahte konum uygulaması)
 
 Hazırlık: Telefonda Geliştirici seçenekleri → **Sahte konum uygulaması seç → Konumlu Hatırlatıcı**. Evi ve bir "market" yerini önceden kaydedin (ya da hatırlatma oluştururken OpenStreetMap'ten yakındaki marketler gelsin).
 
